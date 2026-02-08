@@ -3,6 +3,7 @@ import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { CompatibilityCallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { type IDataObject } from 'n8n-workflow';
 import { z } from 'zod';
+import pick from 'lodash/pick';
 
 import { convertJsonSchemaToZod } from '@utils/schemaParsing';
 
@@ -55,7 +56,13 @@ export const getErrorDescriptionFromToolCall = (result: unknown): string | undef
 };
 
 export const createCallTool =
-	(name: string, client: Client, timeout: number, onError: (error: string) => void) =>
+	(
+		name: string,
+		client: Client,
+		timeout: number,
+		onError: (error: string) => void,
+		inputSchema: McpTool['inputSchema'],
+	) =>
 	async (args: IDataObject) => {
 		let result: Awaited<ReturnType<Client['callTool']>>;
 
@@ -66,10 +73,21 @@ export const createCallTool =
 			return errorDescription;
 		}
 
+		// Sanitize arguments: only send parameters defined in the tool's input schema
+		// When additionalProperties is not explicitly true, filter to schema-defined properties
+		const sanitizedArgs: IDataObject =
+			inputSchema.additionalProperties !== true
+				? pick(args, Object.keys(inputSchema.properties ?? {}))
+				: args;
+
 		try {
-			result = await client.callTool({ name, arguments: args }, CompatibilityCallToolResultSchema, {
-				timeout,
-			});
+			result = await client.callTool(
+				{ name, arguments: sanitizedArgs },
+				CompatibilityCallToolResultSchema,
+				{
+					timeout,
+				},
+			);
 		} catch (error) {
 			return handleError(error);
 		}

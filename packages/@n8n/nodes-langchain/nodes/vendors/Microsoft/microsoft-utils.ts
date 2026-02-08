@@ -184,9 +184,15 @@ export async function getMicrosoftMcpTools(
 		const mcpTools = await getAllTools(client);
 
 		for (const tool of mcpTools) {
-			const callToolFunc = createCallTool(tool.name, client, timeout, (errorMessage) => {
-				console.error(`Tool "${tool.name}" execution error:`, errorMessage);
-			});
+			const callToolFunc = createCallTool(
+				tool.name,
+				client,
+				timeout,
+				(errorMessage) => {
+					console.error(`Tool "${tool.name}" execution error:`, errorMessage);
+				},
+				tool.inputSchema,
+			);
 
 			const dynamicTool = mcpToolToDynamicTool(tool, callToolFunc);
 			tools.push(dynamicTool);
